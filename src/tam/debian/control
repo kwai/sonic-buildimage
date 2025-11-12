@@ -1,0 +1,20 @@
+Source: tam
+Section: devel
+Priority: optional
+Maintainer: KIS <kis@kuaishow.com>
+Build-Depends: libevent-dev, dh-exec (>=0.3), debhelper (>= 9)
+Standards-Version: 1.0.0
+
+Package: tam
+Architecture: any
+Depends: ${shlibs:Depends}
+Description: TAM Monitor
+
+Package: tam-dbg
+Architecture: any
+Depends:
+    tam (=${binary:Version}),
+    ${misc:Depends}
+Section: debug
+Priority: extra
+Description: debugging symbols for TAM
