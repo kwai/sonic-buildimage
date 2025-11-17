@@ -216,6 +216,12 @@ yang_files = [
     'sonic-wred-profile.yang',
     'sonic-xcvrd-log.yang',
     'sonic-ztp.yang',
+    'sonic-tam-collectors.yang',
+    'sonic-tam-dropmonitor.yang',
+    'sonic-tam-features.yang',
+    'sonic-tam-samplers.yang',
+    'sonic-tam-switch.yang',
+    'sonic-tam-types.yang',
 ]
 
 class my_build_py(build_py):
