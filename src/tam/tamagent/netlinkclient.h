@@ -27,6 +27,7 @@ public:
     int32_t getSockFd();
     int32_t receiveFullMessage(char *message, int32_t len);
     int32_t getFamilyId(const char* family);
+    int32_t join_family_mc_groups(const char* family);
 
 private:
     int32_t m_sock;
