@@ -294,3 +294,91 @@ int32_t NetlinkClient::getFamilyId(const char *family)
     }
     return -1;
 }
+
+// join all multicast groups exposed by a Generic Netlink family name
+int32_t NetlinkClient::join_family_mc_groups(const char *family)
+{
+    if (!family)
+    {
+        return -1;
+    }
+
+    void *sendbuf = NULL;
+    int32_t result = -1, rcv_len = 0;
+    uint32_t rcvbuf_len = 0;
+
+    // Request family information
+    result = genlmsg_send(GENL_ID_CTRL, CTRL_CMD_GETFAMILY,
+                          CTRL_ATTR_FAMILY_NAME, family, (uint32_t)strlen(family) + 1);
+    if (result <= 0)
+    {
+        SWSS_LOG_ERROR("join_family_mc_groups: genlmsg_send failed for family %s", family);
+        return -1;
+    }
+
+    rcvbuf_len = NetlinkClient::DEFAULT_BUFFER_LEN;
+    sendbuf = genlmsg_alloc(&rcvbuf_len);
+    if (!sendbuf)
+    {
+        return -1;
+    }
+
+    rcv_len = genlmsg_recv((uint8_t *)sendbuf, rcvbuf_len);
+    if (rcv_len < 0)
+    {
+        genlmsg_free(sendbuf);
+        return -1;
+    }
+
+    // Traverse attributes to find CTRL_ATTR_MCAST_GROUPS
+    struct nlmsghdr *nlh = (struct nlmsghdr *)sendbuf;
+    struct genlmsghdr *glh = (struct genlmsghdr *)NLMSG_DATA(nlh);
+    struct nlattr *nla = (struct nlattr *)GENLMSG_DATA(glh);
+    int32_t nla_len = nlh->nlmsg_len - (int32_t)GENL_HDRLEN;
+
+    int32_t joined = 0;
+    for (int i = 0; NLA_OK(nla, nla_len); nla = NLA_NEXT(nla, nla_len), ++i)
+    {
+        if (nla->nla_type == CTRL_ATTR_MCAST_GROUPS)
+        {
+            // Nested groups
+            int32_t rem = nla->nla_len - NLA_HDRLEN;
+            struct nlattr *grp = (struct nlattr *)NLA_DATA(nla);
+            for (; NLA_OK(grp, rem); grp = NLA_NEXT(grp, rem))
+            {
+                int32_t rem2 = grp->nla_len - NLA_HDRLEN;
+                struct nlattr *ga = (struct nlattr *)NLA_DATA(grp);
+                uint32_t grp_id = 0;
+                const char *grp_name = NULL;
+                for (; NLA_OK(ga, rem2); ga = NLA_NEXT(ga, rem2))
+                {
+                    if (ga->nla_type == CTRL_ATTR_MCAST_GRP_ID)
+                    {
+                        grp_id = *(uint32_t *)NLA_DATA(ga);
+                    }
+                    else if (ga->nla_type == CTRL_ATTR_MCAST_GRP_NAME)
+                    {
+                        grp_name = (const char *)NLA_DATA(ga);
+                    }
+                }
+
+                if (grp_id)
+                {
+                    // Join this multicast group via setsockopt
+                    if (setsockopt(m_sock, SOL_NETLINK, NETLINK_ADD_MEMBERSHIP, &grp_id, sizeof(grp_id)) == 0)
+                    {
+                        ++joined;
+                        SWSS_LOG_NOTICE("Joined GENL mcast group: id=%u name=%s", grp_id, grp_name ? grp_name : "");
+                    }
+                    else
+                    {
+                        SWSS_LOG_ERROR("Failed to join GENL mcast group id=%u name=%s: %s", grp_id, grp_name ? grp_name : "", strerror(errno));
+                    }
+                }
+            }
+        }
+    }
+
+    genlmsg_free(sendbuf);
+    return joined > 0 ? joined : 0;
+}

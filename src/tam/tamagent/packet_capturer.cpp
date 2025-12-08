@@ -81,6 +81,8 @@ MrvlModPacketCapturer::MrvlModPacketCapturer(Configuration *configuration):
         }
     }
 
+    m_netlink->join_family_mc_groups(MrvlModPacketCapturer::MOD_FAMILY_ID.c_str());
+
     int ret = m_event->addEvent(m_netlink->getSockFd(), EV_READ | EV_PERSIST, nlPacketCallback, this);
     if (!ret)
     {
